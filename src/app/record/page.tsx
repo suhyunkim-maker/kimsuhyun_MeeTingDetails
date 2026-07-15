@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { useSpeechToText } from '../../hooks/useSpeechToText';
 import { saveMeeting, Meeting } from '../../lib/db';
 import { generateAISummary } from '../../lib/ai';
+import { saveToNotion } from '../actions';
 import Waveform from '../../components/ui/Waveform';
 import { Card, CardContent, CardHeader, CardTitle } from '../../components/ui/Card';
 
@@ -79,7 +80,7 @@ export default function RecordPage() {
   };
 
   // Handle Stop & Save
-  const handleSave = () => {
+  const handleSave = async () => {
     if (transcript.length === 0) {
       alert('녹음된 내용이 없습니다. 먼저 녹음을 진행해주세요.');
       return;
@@ -90,6 +91,19 @@ export default function RecordPage() {
 
     const title = meetingTitle.trim() || '제목 없는 회의';
     const id = Math.random().toString(36).substring(2, 11);
+
+    // Save to Notion using Server Action
+    try {
+      const notionResult = await saveToNotion(title);
+      if (notionResult.success) {
+        console.log('Notion에 성공적으로 저장되었습니다. Page ID:', notionResult.pageId);
+      } else {
+        console.error('Notion 저장 실패:', notionResult.error);
+        alert(`노션 저장 실패: ${notionResult.error}\n(로컬 회의록은 계속해서 저장됩니다.)`);
+      }
+    } catch (err) {
+      console.error('Notion 호출 중 에러 발생:', err);
+    }
 
     // Call Mock AI Summarizer
     const aiResult = generateAISummary(transcript);
